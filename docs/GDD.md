@@ -36,6 +36,31 @@ Inspirations: Teamfight Tactics and Dota Underlords (shop, tiers, traits, auto-c
 3. **Night:** about 3 waves of autobattle, roughly 60–90 seconds in total.
 4. **Dawn:** a chest (pick 1 of 3 cards), XP becomes levels, wounds become scars, grime ticks up.
 
+## 4b. The room (decided)
+- **Day:** the camera sits back so you see the tank on its table in a dim room. You walk between three stations with the arrows, by clicking either side of the tank, or with A/D.
+  - **Tank:** your fish, grime, burying the dead, and your cards.
+  - **Fish Rack (right):** today's 5 fish hang in clear plastic bags. Pick a bag up and drop it into the tank.
+    - It splashes, sinks, dissolves, and the fish wriggles free in a stream of bubbles.
+    - Drop it onto a twin to evolve that fish instead.
+  - **Workbench (left):** the upgrade shop. It's a tidy hobby desk at first. As the run goes on, scalpels, blood, a specimen jar with an eye and a dissection tray appear, plus a stain for every fish that died.
+- **Dusk and night:** the camera returns to the glass.
+
+## 4c. The Workbench shop (decided)
+1. **Tank Upgrades.** Linear tracks (3 levels of rising cost), then a choice of two specialist paths:
+   - Capacity (+1 lane slot per level) → Nursery or Schooling.
+   - Filtration (−20% grime build-up, scrubs grime each dawn) → Bone Filter or Medicated Water.
+   - Coral Arch (+6% damage) → Sunken Treasure or Skull Cairn.
+   - Heater (+6% attack speed) → Thermal Vent or Boiling Front.
+2. **Your Hands.** Player power, so you stay relevant as enemies scale:
+   - Sharp Finger (click damage) → Nail Tap or Glass Shard.
+   - Coin Sense → Magnet or Gold Rush.
+   - Steady Hand (power cooldowns) → Overcharge or Deep Ward.
+   - Feeder (food pellets) → Frenzy Food or Hearty Flakes.
+   - Strong Flick → Bowling or Concussion.
+3. **Items & Care.**
+   - Four random stat items a day. Give each to a fish; a fish carries two at most.
+   - Always in stock: Healing Flakes (heal to full), Medicated Flakes (cure ailments), Water Conditioner.
+
 ## 5. Lanes (decided)
 - Your half of the tank is split into **3 vertical lanes (ranks)**: Front, Middle, Back. Each holds up to 2 fish.
 - Lanes set where a fish starts and where it returns to.
@@ -43,6 +68,25 @@ Inspirations: Teamfight Tactics and Dota Underlords (shop, tiers, traits, auto-c
 - Enemies still swim straight to the back line if their AI wants to, so lanes are a strategy, not a wall.
 - Some enemies favour certain ranks (piranhas rush the weakest; Pike target the back line).
 - **First build:** 3 lanes × 2 slots = 6 fish maximum.
+
+## 6a. Dogfight movement (decided)
+Every creature is a steered body. Nobody parks; lanes are patrol zones that fish are softly pulled back toward.
+
+**Flight styles:**
+- Bettafly makes fighter passes: dive in, bite, peel away on a curve, loop back.
+- Pufferguard intercepts whoever is deepest into your side and rams.
+- Cleaner Shrimp darts between wounded allies and dodges biters.
+- Goldie kites at range, spitting pebbles.
+- Piranhas circle their prey in packs and dart in.
+- Jellies drift.
+- The Inkwell lumbers forward.
+
+## 6b. Player actions at night (decided)
+- **Click an invader:** a bite of damage (upgradable). Every click counts, so you stay busy.
+- **Drag an invader and let go:** flick it; it takes damage and is stunned when it slams into the glass.
+- **Drag from your fish to an invader:** command it to hunt that target for 6s.
+- **Right-click:** drop a food pellet. Nearby fish chase it; the one that eats it heals and gets a speed burst.
+- **Tank Powers (Q, W, E)** and clicking falling coins.
 
 ## 6. Combat
 - Autobattle. Each unit has HP, ATK, attack interval, range, speed, leash and mana.
