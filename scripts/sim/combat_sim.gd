@@ -25,7 +25,7 @@ const MANA_ON_ATTACK := 10.0
 const MANA_PER_DAMAGE_TAKEN := 0.5
 const COIN_RAIN_EVERY := 6.0
 const COIN_COLLECT_RATE := 0.75    # assumed share of rain coins the player clicks
-const SEPARATION := 0.7
+const SEPARATION := 1.0
 const BODY_BLOCK := 1.6           # enemies this close to a tank switch onto it
 
 var rng := RandomNumberGenerator.new()
@@ -48,6 +48,19 @@ var _ink_miss := 0.0
 var _next_rain := COIN_RAIN_EVERY
 var _frame_clock := 0.0
 
+## Live play: rain coins drift down and must be clicked (collect_coin). Headless: auto-collected.
+var auto_collect := true
+var drifting_coins: Dictionary = {}   # id -> {pos, value}
+var _next_coin_id := 1
+
+## Tank Powers (player actions). Cooldowns in seconds; multiplied by the power_cooldown_mult card.
+const POWERS := {
+	"tap_glass": {"name": "Tap the Glass", "cooldown": 14.0, "text": "Stun every enemy for 1.5s."},
+	"bubble_ward": {"name": "Bubble Ward", "cooldown": 16.0, "text": "Shield one fish for 50 damage.", "targeted": true},
+	"flake_storm": {"name": "Flake Storm", "cooldown": 24.0, "text": "Heal every fish for 25."},
+}
+var power_cd: Dictionary = {"tap_glass": 0.0, "bubble_ward": 0.0, "flake_storm": 0.0}
+
 
 ## team: Array of { "breed": id, "lane": "front"|"mid"|"back", "slot": 0|1, "name": optional }
 ## card_mods: merged "effects" dictionaries from chosen chest cards.
@@ -65,13 +78,33 @@ func setup(content_db, team: Array, night_def: Dictionary, seed_value: int, card
 			continue
 		var lane: String = member.get("lane", def.get("preferred_lane", "mid"))
 		var pos := Vector2(LANE_X.get(lane, -3.5), SLOT_Y[int(member.get("slot", 0)) % SLOT_Y.size()])
-		var u := _make_unit("ally", member["breed"], def, pos)
+		var u := _make_unit("ally", member["breed"], def, pos, member)
 		u["lane"] = lane
+		u["fish_id"] = int(member.get("fish_id", -1))
 		if member.has("name"):
 			u["name"] = member["name"]
 		u["mana"] = u["max_mana"] * float(mods.get("start_mana", 0.0))
+		if member.get("ailments", []).has("lethargy"):
+			u["mana"] = 0.0
+		if member.has("hp"):
+			u["hp"] = clampf(float(member["hp"]), 1.0, u["max_hp"])
 		units.append(u)
-		_emit("spawn", {"id": u["id"], "side": "ally", "kind": u["kind"], "pos": pos, "lane": lane})
+		_emit("spawn", {"id": u["id"], "side": "ally", "kind": u["kind"], "pos": pos, "lane": lane, "fish_id": u["fish_id"]})
+	# Glass Heart: the highest-level fish becomes a champion
+	if mods.has("champion_mult"):
+		var best = null
+		for u in units:
+			if best == null or u["level"] > best["level"]:
+				best = u
+		if best != null:
+			best["champion"] = true
+			best["max_hp"] *= float(mods["champion_mult"])
+			best["hp"] *= float(mods["champion_mult"])
+			best["atk"] *= float(mods["champion_mult"])
+	if mods.get("extra_wave", false) and not _waves.is_empty():
+		var last: Dictionary = _waves[-1].duplicate(true)
+		last["at"] = float(last["at"]) + 22.0
+		_waves.append(last)
 
 
 func run() -> Dictionary:
@@ -86,6 +119,9 @@ func step() -> void:
 	t += DT
 	_spawn_due()
 	_coin_rain()
+	_drift_coins()
+	for k in power_cd:
+		power_cd[k] = maxf(power_cd[k] - DT, 0.0)
 	for u in units:
 		if u["alive"]:
 			_tick(u)
@@ -99,12 +135,12 @@ func step() -> void:
 
 
 func result() -> Dictionary:
-	var allies := units.filter(func(u): return u["side"] == "ally")
+	var allies := units.filter(func(u): return u["side"] == "ally" and u["kind"] != "skeleton")
 	var survivors := allies.filter(func(u): return u["alive"])
 	var fish := []
 	for u in allies:
 		fish.append({
-			"id": u["id"], "kind": u["kind"], "name": u["name"], "lane": u["lane"],
+			"id": u["id"], "fish_id": u["fish_id"], "kind": u["kind"], "name": u["name"], "lane": u["lane"], "pos": u["pos"],
 			"alive": u["alive"], "hp": u["hp"], "max_hp": u["max_hp"],
 			"xp": _xp_total(u), "xp_parts": u["xp"].duplicate(), "kills": u["kills"],
 		})
@@ -117,15 +153,39 @@ func result() -> Dictionary:
 
 # ── units ───────────────────────────────────────────────────────────────────────
 
-func _make_unit(side: String, kind: String, def: Dictionary, pos: Vector2) -> Dictionary:
+## Stats for an ally at a given level / evolution / ailments (shared with RunState).
+static func ally_stats(def: Dictionary, level: int, evo: int, ailments: Array, card_mods: Dictionary) -> Dictionary:
 	var s: Dictionary = def.get("stats", {})
-	var hp_mult := float(mods.get("hp_mult", 1.0)) if side == "ally" else 1.0
-	var atk_mult := float(mods.get("atk_mult", 1.0)) if side == "ally" else 1.0
-	var max_hp := float(s["hp"]) * hp_mult
+	var grow := (1.0 + 0.06 * (level - 1)) * (1.0 + 0.35 * evo)
+	var hp := float(s["hp"]) * grow * float(card_mods.get("hp_mult", 1.0))
+	if ailments.has("fin_rot"):
+		hp *= 0.85
+	var interval := float(s["interval"]) * (1.15 if ailments.has("ich") else 1.0)
+	return {"hp": hp, "atk": float(s["atk"]) * grow * float(card_mods.get("atk_mult", 1.0)), "interval": interval,
+		"miss": 0.2 if ailments.has("cloudy_eye") else 0.0}
+
+
+func _make_unit(side: String, kind: String, def: Dictionary, pos: Vector2, member: Dictionary = {}) -> Dictionary:
+	var s: Dictionary = def.get("stats", {})
+	var max_hp := float(s["hp"])
+	var atk := float(s["atk"])
 	var interval := float(s["interval"])
+	var miss := 0.0
+	var level := int(member.get("level", 1))
+	var evo := int(member.get("evo", 0))
+	if side == "ally":
+		var st := ally_stats(def, level, evo, member.get("ailments", []), mods)
+		max_hp = st["hp"]
+		atk = st["atk"]
+		interval = st["interval"]
+		miss = st["miss"]
+		if member.has("stat_mult"):
+			max_hp *= float(member["stat_mult"])
+			atk *= float(member["stat_mult"])
 	var u := {
 		"id": _next_id, "side": side, "kind": kind, "name": def.get("name", kind),
-		"hp": max_hp, "max_hp": max_hp, "atk": float(s["atk"]) * atk_mult,
+		"hp": max_hp, "max_hp": max_hp, "atk": atk, "miss": miss, "level": level, "evo": evo,
+		"stunned_until": -1.0, "shield": 0.0, "shield_until": -1.0, "champion": false, "fish_id": -1,
 		"interval": interval, "range": float(s["range"]), "speed": float(s["speed"]),
 		"leash": float(s.get("leash", 99.0)), "armor": float(s.get("armor", 0.0)),
 		"aoe": float(s.get("aoe", 0.0)), "mana": 0.0, "max_mana": float(s.get("mana", 0.0)),
@@ -157,6 +217,9 @@ func _tick(u: Dictionary) -> void:
 				_damage(holder, u, float(holder["abilities"]["grab"].get("dps", 6.0)) * 0.5, false, "grab")
 			else:
 				u["grabbed_until"] = -1.0
+		return
+
+	if t < u["stunned_until"]:
 		return
 
 	if u["boss"]:
@@ -255,7 +318,7 @@ func _pick_target(u: Dictionary):
 # ── combat ─────────────────────────────────────────────────────────────────────
 
 func _attack(u: Dictionary, target: Dictionary) -> void:
-	if u["side"] == "ally" and t < _ink_until and rng.randf() < _ink_miss:
+	if u["side"] == "ally" and ((t < _ink_until and rng.randf() < _ink_miss) or rng.randf() < u["miss"]):
 		_emit("miss", {"src": u["id"], "dst": target["id"], "pos": target["pos"]})
 		return
 	var dmg: float = u["atk"]
@@ -267,6 +330,7 @@ func _attack(u: Dictionary, target: Dictionary) -> void:
 	var crit := rng.randf() < CRIT_CHANCE
 	if crit:
 		dmg *= CRIT_MULT
+	_emit("attack", {"src": u["id"], "dst": target["id"]})
 	if u["aoe"] > 0.0:
 		for f in _foes(u):
 			if f["pos"].distance_to(u["pos"]) <= u["aoe"]:
@@ -283,7 +347,15 @@ func _damage(src: Dictionary, dst: Dictionary, amount: float, crit: bool, source
 	var armor: float = dst["armor"]
 	if dst["innate"] == "inflate" and dst["hp"] < dst["max_hp"] * 0.5:
 		armor += 0.4
-	var dealt := minf(amount * (1.0 - clampf(armor, 0.0, 0.9)), dst["hp"])
+	var raw := amount * (1.0 - clampf(armor, 0.0, 0.9))
+	if dst["shield"] > 0.0 and t < dst["shield_until"]:
+		var absorbed := minf(raw, dst["shield"])
+		dst["shield"] -= absorbed
+		raw -= absorbed
+		_emit("shield_hit", {"dst": dst["id"], "absorbed": snappedf(absorbed, 0.1), "left": snappedf(dst["shield"], 0.1), "pos": dst["pos"]})
+		if raw <= 0.0:
+			return
+	var dealt := minf(raw, dst["hp"])
 	dst["hp"] -= dealt
 	if src["side"] == "ally":
 		src["xp"]["dealt"] += dealt
@@ -320,6 +392,12 @@ func _die(u: Dictionary, killer: Dictionary) -> void:
 			other["grabbed_until"] = -1.0
 	if u["side"] == "enemy" and u["bounty"] > 0:
 		_gain_coins(int(round(u["bounty"] * float(mods.get("bounty_mult", 1.0)))), u["pos"], "bounty")
+	if u["side"] == "ally" and u["champion"]:
+		for other in units:
+			if other["side"] == "ally" and other["alive"]:
+				_damage(u, other, other["max_hp"] * float(mods.get("champion_death_damage", 0.3)), false, "glass_heart")
+	if u["side"] == "ally" and mods.has("skeleton_fighters") and u["kind"] != "skeleton":
+		_raise_skeleton(u)
 
 
 func _gain_coins(n: int, pos: Vector2, source: String) -> void:
@@ -411,14 +489,80 @@ func _coin_rain() -> void:
 		return
 	_next_rain += every
 	var pos := Vector2(rng.randf_range(-6.0, 6.0), BOUNDS.end.y)
+	if not auto_collect:
+		var id := _next_coin_id
+		_next_coin_id += 1
+		drifting_coins[id] = {"pos": pos, "value": 3}
+		_emit("coin_drop", {"coin": id, "pos": pos, "value": 3})
+		return
 	if rng.randf() < COIN_COLLECT_RATE:
 		_gain_coins(3, pos, "rain")
 	else:
 		_emit("coin_rot", {"pos": pos})   # an uncollected coin sinks and adds grime
 
 
+func _drift_coins() -> void:
+	for id in drifting_coins.keys():
+		var c: Dictionary = drifting_coins[id]
+		c["pos"].y -= 0.85 * DT
+		c["pos"].x += sin(t * 1.7 + id) * 0.25 * DT
+		if c["pos"].y <= BOUNDS.position.y:
+			drifting_coins.erase(id)
+			_emit("coin_rot", {"coin": id, "pos": c["pos"]})
+
+
+## Player clicked a drifting coin. Returns its value (0 if gone).
+func collect_coin(id: int) -> int:
+	if not drifting_coins.has(id):
+		return 0
+	var c: Dictionary = drifting_coins[id]
+	drifting_coins.erase(id)
+	coins += int(c["value"])
+	_emit("coin", {"amount": c["value"], "pos": c["pos"], "source": "rain", "total": coins, "coin": id})
+	return int(c["value"])
+
+
+## Player Tank Power. Returns true if it fired.
+func use_power(power: String, target_id: int = -1) -> bool:
+	if not POWERS.has(power) or power_cd[power] > 0.0 or finished:
+		return false
+	match power:
+		"tap_glass":
+			for e in units:
+				if e["side"] == "enemy" and e["alive"]:
+					e["stunned_until"] = t + (0.75 if e["boss"] else 1.5)
+		"bubble_ward":
+			var target = _unit(target_id)
+			if target == null or not target["alive"] or target["side"] != "ally":
+				return false
+			target["shield"] = 50.0
+			target["shield_until"] = t + 6.0
+		"flake_storm":
+			for a in units:
+				if a["side"] == "ally" and a["alive"]:
+					var healed := minf(25.0, a["max_hp"] - a["hp"])
+					a["hp"] += healed
+					_emit("heal", {"src": -1, "dst": a["id"], "amount": snappedf(healed, 0.1), "hp": snappedf(a["hp"], 0.1), "pos": a["pos"]})
+	power_cd[power] = POWERS[power]["cooldown"] * float(mods.get("power_cooldown_mult", 1.0))
+	_emit("power", {"power": power, "target": target_id})
+	return true
+
+
+func _raise_skeleton(u: Dictionary) -> void:
+	var def := {"name": u["name"] + "'s bones", "stats": {"hp": u["max_hp"] * float(mods["skeleton_fighters"]),
+		"atk": u["atk"] * float(mods["skeleton_fighters"]), "interval": 1.0, "range": 1.0, "speed": 2.2, "leash": 3.0, "mana": 0}}
+	var sk := _make_unit("ally", "skeleton", def, u["pos"])
+	sk["max_hp"] = def["stats"]["hp"]
+	sk["hp"] = sk["max_hp"]
+	sk["atk"] = def["stats"]["atk"]
+	sk["home"] = u["home"]
+	sk["lane"] = u["lane"]
+	units.append(sk)
+	_emit("spawn", {"id": sk["id"], "side": "ally", "kind": "skeleton", "pos": u["pos"], "lane": u["lane"], "from": u["id"]})
+
+
 func _check_end() -> void:
-	var allies_alive := units.any(func(u): return u["side"] == "ally" and u["alive"])
+	var allies_alive := units.any(func(u): return u["side"] == "ally" and u["alive"] and u["kind"] != "skeleton")
 	var enemies_alive := units.any(func(u): return u["side"] == "enemy" and u["alive"])
 	if not allies_alive:
 		outcome = "lost"

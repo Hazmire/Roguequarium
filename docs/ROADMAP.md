@@ -1,36 +1,57 @@
-# Roguequarium — Roadmap to the first playable build
+# Roguequarium — Roadmap
 
-The first build is small but complete: every core loop element appears at least once.
+## First playable build: done
+Everything below is in the build. One act: 3 nights, then the Inkwell.
 
-## Milestone 0 · Foundations (this commit)
-- [x] Godot 4.5 project, folder layout, autoloads, conventions (CLAUDE.md)
-- [x] Design docs (GDD, this roadmap)
-- [x] Content as data: 4 ally breeds, 2 enemies, 1 boss, starter chest cards
-- [x] Headless lane-based combat simulation, with an event log and a batch runner for balancing
+### Milestone 0 · Foundations ✔
+- [x] Godot 4.5 project, autoloads, conventions, design docs
+- [x] Content as data: 4 ally breeds, 2 enemies, 1 boss, 10 chest cards
+- [x] Headless lane combat sim and a balance runner
 
-## Milestone 1 · The tank comes alive
-- [ ] Port the look-test water to Godot: fluid simulation, refraction, blood and ink, surface springs, bubbles, caustics
-- [ ] Procedural fish meshes: friendly ally variants of the 4 slice breeds, plus piranha and jelly
-- [ ] Wound stages, blood bursts, scars, limp swim
-- [ ] Floating health bars and the bottom roster panel
+### Milestone 1 · The tank comes alive ✔
+- [x] GPU fluid simulation (compute shaders):
+  - [x] refraction, blood, ink and silt carried by the current
+  - [x] vorticity, a spring-based waterline, caustics, light shafts, grime and algae
+- [x] Procedural 3D creatures:
+  - [x] Pufferguard, Bettafly, Cleaner Shrimp, Goldie
+  - [x] enemies: Piranha, Bloom Jelly, Inkwell
+  - [x] skeletons
+- [x] Damage you can see:
+  - [x] blood bursts and droplets
+  - [x] wounds that deepen, tattered fins, a clouded eye, a limp and a blood trail at low HP
+  - [x] death roll, then sinking as a skeleton
+  - [x] scars that heal at dawn and persist
+- [x] Floating iron-frame health bars with a ghost trail, mana, level and evo stars, plus a boss bar
 
-## Milestone 2 · A night
-- [ ] Dusk placement in 3 lanes × 2 slots, with wave 1 scouting
-- [ ] The combat simulation drives the 3D fish (events → animation and effects)
-- [ ] Tank Powers ×3, coin rain and collection, kill bounties
-- [ ] Death → sinking → skeleton; XP from damage dealt, tanked and healed
+### Milestone 2 · A night ✔
+- [x] Dusk placement: drag fish between 3 lanes × 2 slots, a bench, scouting (wave 1 named, later waves silhouetted)
+- [x] The sim drives the 3D fish: bites, knockback, hit-stop, shake, flashes, damage popups
+- [x] Tank Powers: Tap the Glass (Q), Bubble Ward (W, then click a fish), Flake Storm (E); 2× speed (Space)
+- [x] Clickable coin rain (uncollected coins rot into grime) and kill bounties
+- [x] Permadeath with skeletons; XP from damage dealt, tanked and healed; levels
 
-## Milestone 3 · A day
-- [ ] Storybook day lighting and UI
-- [ ] Shop: stock, buy, reroll, lock; merge duplicates to Evo I; bench
-- [ ] Healing, burying or keeping skeletons, Water Change
-- [ ] Grime meter, visuals and a basic ailment
+### Milestone 3 · A day ✔
+- [x] Storybook day lighting, UI and music
+- [x] Fishmonger: 5 stock, buy, reroll, lock; drag a twin onto its fish to evolve (gated by level); release
+- [x] Heal, cure ailments, bury skeletons, water change
+- [x] Grime meter, visuals and 4 ailments
 
-## Milestone 4 · The run
-- [ ] Dawn chest: pick 1 of 3 cards (about 10 cards)
-- [ ] Act I: 3 nights, then Inkwell
-- [ ] Start screen with the camera push to the glass, then win and lose screens
-- [ ] Save at dawn; seeded runs
+### Milestone 4 · The run ✔
+- [x] Dawn report, interest, 3D chest (Driftwood / Iron / Bone), pick 1 of 3 cards (10 cards, half cursed)
+- [x] Act I: 3 nights, then Inkwell (grab and ink)
+- [x] Main menu with the camera push to the glass, victory and defeat screens, pause (Esc), fullscreen (F11)
 
-## Milestone 5 · Polish pass
-- [ ] Narrator lines, synthesised sound effects, balancing with the batch simulation, performance
+### Milestone 5 · Polish (first pass) ✔
+- [x] Narrator lines, synthesised SFX and ambient beds
+- [x] Bot-based balance pass
+- [x] Windows export
+
+## Next
+- [ ] Playtest feedback pass (feel, difficulty, readability)
+- [ ] Save at dawn / continue run
+- [ ] Settings menu (volume, resolution, quality presets for slower GPUs)
+- [ ] More breeds (Neon Tetras, Clownfin, Sunny Starfish, Seahorse) and traits
+- [ ] Evo II/III and Ultimate visuals per breed
+- [ ] Acts II–V and their bosses
+- [ ] Meta progression between runs
+- [ ] Composed music (currently synthesised beds)
