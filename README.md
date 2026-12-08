@@ -13,11 +13,17 @@ Built in **Godot 4.5** (Forward+). Everything is made in code, with no imported 
 **From source:** install Godot 4.5, open `project.godot` and press Play.
 
 ### How a run goes
-1. **Day.** The Fishmonger sells 5 random fish. Click a card to buy it.
-   - To **evolve** a fish you already own, drag its twin from the market onto it in the tank.
-   - You can also heal and cure your fish, bury the dead, and change dirty water.
+1. **Day.** You stand back in the room. Use A/D or click either side of the tank to move between stations.
+   - **Fish Rack (right):** pick up a bagged fish and drop it into the tank. To **evolve** a fish, drop its twin onto it.
+   - **Workbench (left):** tank upgrades, upgrades for your own hands, items for your fish, and healing supplies.
+   - **Tank:** bury the dead and check the water.
 2. **Dusk.** Drag your fish between the Back, Mid and Front lanes, and scout the first wave.
-3. **Night.** The fish fight on their own. Click falling coins before they rot.
+3. **Night.** The fish dogfight on their own, but you can join in:
+   - Click invaders to bite them.
+   - Drag an invader and let go to flick it into the glass.
+   - Drag from your fish to an invader to sic it on them.
+   - Right-click to drop food.
+   - Click falling coins before they rot.
    - **Q** Tap the Glass: stuns the invaders.
    - **W** Bubble Ward: then click a fish to shield it.
    - **E** Flake Storm: heals everyone.

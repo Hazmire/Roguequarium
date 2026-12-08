@@ -125,64 +125,47 @@ func show_menu() -> void:
 
 # ── day ────────────────────────────────────────────────────────────────────────
 
+var desk_tab := "tank"
+var _rack_hint: Label
+var _bag_info: PanelContainer
+var _picker: Control
+
+
 func show_day() -> void:
 	clear()
 	theme = UIKit.theme(true)
-	var run = game.run
-	# drop target behind everything: dragging a market card onto a twin evolves it
-	var catcher := DropCatcher.new()
-	catcher.ui = self
-	catcher.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(catcher)
-
+	_picker = null
 	_top_bar(true)
-
-	# market (right)
-	var market := UIKit.panel(true)
-	_place(market, Control.PRESET_TOP_RIGHT, Vector2(-410, 110), Vector2(390, 0))
-	var mv := UIKit.vbox(8)
-	market.add_child(mv)
-	mv.add_child(UIKit.title("The Fishmonger", 32))
-	mv.add_child(UIKit.italic("Click to buy. Drag onto a twin in the tank to evolve it.", 18))
-	for i in run.shop.size():
-		mv.add_child(_shop_card(i))
-	var row := UIKit.hbox(8)
-	var reroll := UIKit.button("Reroll (%d)" % RunState.REROLL_COST, 20)
-	reroll.disabled = run.coins < RunState.REROLL_COST
-	reroll.tooltip_text = "New stock for %d coins." % RunState.REROLL_COST
-	reroll.pressed.connect(func():
-		if run.reroll():
-			game.audio.play("bubble")
-			show_day())
-	row.add_child(reroll)
-	var lock := UIKit.button("Unlock stock" if run.shop_locked else "Lock stock", 20)
-	lock.tooltip_text = "Keep today's stock for tomorrow."
-	lock.pressed.connect(func():
-		run.shop_locked = not run.shop_locked
+	match game.day_view:
+		"tank": _day_tank()
+		"rack": _day_rack()
+		"desk": _day_desk()
+	var go := UIKit.title_button("To Dusk  ▸", 32, 300)
+	go.pressed.connect(func():
 		game.audio.play("click")
-		show_day())
-	row.add_child(lock)
-	mv.add_child(row)
+		game.enter_dusk())
+	_place(go, Control.PRESET_BOTTOM_RIGHT, Vector2(-330, -100), Vector2(300, 70))
 
-	# tank care (left)
+
+func _nav(text: String, view: String, left: bool) -> void:
+	var b := UIKit.title_button(text, 26, 240)
+	b.pressed.connect(func(): game.go_view(view))
+	if left:
+		_place(b, Control.PRESET_CENTER_LEFT, Vector2(20, -35), Vector2(240, 70))
+	else:
+		_place(b, Control.PRESET_CENTER_RIGHT if false else Control.PRESET_TOP_RIGHT, Vector2(-260, 505), Vector2(240, 70))
+
+
+func _day_tank() -> void:
+	var run = game.run
+	_nav("◂  Workbench", "desk", true)
+	_nav("Fish Rack  ▸", "rack", false)
 	var care := UIKit.panel(true)
 	_place(care, Control.PRESET_TOP_LEFT, Vector2(20, 110), Vector2(330, 0))
 	var cv := UIKit.vbox(8)
 	care.add_child(cv)
-	cv.add_child(UIKit.title("Tank Care", 30))
+	cv.add_child(UIKit.title("The Tank", 30))
 	cv.add_child(_grime_meter())
-	var wc := UIKit.button("Water Change (%d)" % RunState.WATER_CHANGE_COST, 20)
-	wc.tooltip_text = "Removes 40 grime."
-	wc.pressed.connect(func():
-		var r: Dictionary = run.water_change()
-		if r["ok"]:
-			game.audio.play("splash")
-			game.tank.set_grime(run.grime / 100.0)
-			game.tank.splash_surface(0.0, 2.5)
-			show_day()
-		else:
-			toast(r["reason"]))
-	cv.add_child(wc)
 	if not run.skeletons.is_empty():
 		cv.add_child(UIKit.italic("The fallen (each fouls the water nightly):", 18))
 		for sk in run.skeletons:
@@ -202,24 +185,268 @@ func show_day() -> void:
 			l.tooltip_text = cd["text"]
 			l.mouse_filter = Control.MOUSE_FILTER_PASS
 			cv.add_child(l)
+	var hint := UIKit.italic("Click left for the Workbench, right for the Fish Rack (or A / D).", 19, UIKit.DAY_TEXT)
+	cv.add_child(hint)
+	_roster(false)
 
-	# roster (bottom)
+
+func _roster(with_care: bool) -> void:
+	var run = game.run
 	var roster := UIKit.panel(true)
-	_place(roster, Control.PRESET_BOTTOM_LEFT, Vector2(20, -250), Vector2(1440, 230))
-	var rh := UIKit.hbox(10)
+	_place(roster, Control.PRESET_BOTTOM_LEFT, Vector2(20, -232), Vector2(1500, 214))
+	var rh := UIKit.hbox(8)
 	roster.add_child(rh)
 	for f in run.fish:
-		rh.add_child(_fish_card(f, true))
+		rh.add_child(_fish_card(f, with_care))
 	for i in range(run.fish.size(), run.max_slots()):
 		var empty := UIKit.italic("empty", 18, Color(UIKit.DAY_TEXT, 0.4))
-		empty.custom_minimum_size = Vector2(80, 0)
+		empty.custom_minimum_size = Vector2(60, 0)
 		rh.add_child(empty)
 
-	var go := UIKit.title_button("To Dusk  ▸", 32, 320)
-	go.pressed.connect(func():
+
+func _day_rack() -> void:
+	var run = game.run
+	_nav("◂  Tank", "tank", true)
+	var p := UIKit.panel(true)
+	_place(p, Control.PRESET_BOTTOM_LEFT, Vector2(20, -520), Vector2(420, 0))
+	var v := UIKit.vbox(8)
+	p.add_child(v)
+	v.add_child(UIKit.title("The Fish Rack", 32))
+	v.add_child(UIKit.italic("Pick up a bag and drop it into the tank. Drop it onto a twin to evolve that fish.", 19))
+	_rack_hint = UIKit.label("", 19, UIKit.italic_font, Color("#7a3a8a"))
+	_rack_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_rack_hint)
+	_bag_info = PanelContainer.new()
+	_bag_info.add_theme_stylebox_override("panel", _card_box("x"))
+	_bag_info.visible = false
+	v.add_child(_bag_info)
+	var row := UIKit.hbox(8)
+	var reroll := UIKit.button("Restock (%d)" % RunState.REROLL_COST, 20)
+	reroll.disabled = run.coins < RunState.REROLL_COST
+	reroll.pressed.connect(func():
+		if run.reroll():
+			game.audio.play("bubble")
+			game._refresh_room()
+			show_day())
+	row.add_child(reroll)
+	var lock := UIKit.button("Unhold stock" if run.shop_locked else "Hold stock", 20)
+	lock.tooltip_text = "Keep today's bags for tomorrow."
+	lock.pressed.connect(func():
+		run.shop_locked = not run.shop_locked
 		game.audio.play("click")
-		game.enter_dusk())
-	_place(go, Control.PRESET_BOTTOM_RIGHT, Vector2(-350, -110), Vector2(320, 70))
+		show_day())
+	row.add_child(lock)
+	v.add_child(row)
+	v.add_child(UIKit.label("Tank: %d/%d fish" % [run.fish.size(), run.max_slots()], 19))
+
+
+func set_rack_hint(text: String) -> void:
+	if _rack_hint != null and is_instance_valid(_rack_hint):
+		_rack_hint.text = text
+
+
+func show_bag_info(bag) -> void:
+	if _bag_info == null or not is_instance_valid(_bag_info):
+		return
+	for c in _bag_info.get_children():
+		c.queue_free()
+	_bag_info.visible = bag != null
+	if bag == null:
+		return
+	var def: Dictionary = game.db.breeds[bag["breed"]]
+	var v := UIKit.vbox(2)
+	_bag_info.add_child(v)
+	var top := UIKit.hbox(8)
+	top.add_child(_swatch(def))
+	top.add_child(UIKit.title("%s — %d" % [def["name"], game.run.price(bag["breed"])], 24))
+	v.add_child(top)
+	v.add_child(UIKit.label("Tier %d · %s · prefers the %s lane" % [def["tier"], def["role"].capitalize(), def["preferred_lane"]], 17))
+	for k in ["innate", "ability"]:
+		var l := UIKit.label(def["text"][k], 17)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 360
+		v.add_child(l)
+	var twins: Array = game.run.fish.filter(func(f): return f["breed"] == bag["breed"])
+	if not twins.is_empty():
+		v.add_child(UIKit.italic("Twin in the tank: drop onto %s to evolve." % twins[0]["name"], 17, Color("#7a3a8a")))
+
+
+# ── workbench shop ─────────────────────────────────────────────────────────────
+
+func _day_desk() -> void:
+	var back := UIKit.title_button("Back to the Tank  ▸", 26, 300)
+	back.pressed.connect(func(): game.go_view("tank"))
+	_place(back, Control.PRESET_BOTTOM_LEFT, Vector2(30, -100), Vector2(300, 70))
+	var p := UIKit.panel(true)
+	_place(p, Control.PRESET_TOP_RIGHT, Vector2(-900, 100), Vector2(880, 0))
+	var v := UIKit.vbox(10)
+	p.add_child(v)
+	v.add_child(UIKit.title("The Workbench", 34))
+	var tabs := UIKit.hbox(8)
+	for t in [["tank", "Tank Upgrades"], ["hands", "Your Hands"], ["items", "Items & Care"]]:
+		var b := UIKit.title_button(t[1], 22, 260)
+		b.toggle_mode = true
+		b.button_pressed = desk_tab == t[0]
+		b.pressed.connect(func():
+			desk_tab = t[0]
+			game.audio.play("click")
+			show_day())
+		tabs.add_child(b)
+	v.add_child(tabs)
+	match desk_tab:
+		"tank":
+			v.add_child(UIKit.italic("Improve the tank itself. Each line splits into a specialist path at the end.", 18))
+			for tr in game.run.upgrade_defs.get("tank", {}):
+				v.add_child(_track_row(tr))
+		"hands":
+			v.add_child(UIKit.italic("Your own part in the fight: clicks, coins, powers, food and flicks.", 18))
+			for tr in game.run.upgrade_defs.get("hands", {}):
+				v.add_child(_track_row(tr))
+		"items":
+			_items_tab(v)
+
+
+func _track_row(tr: String) -> Control:
+	var run = game.run
+	var d: Dictionary = run.track_def(tr)
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", _card_box("x"))
+	var h := UIKit.hbox(12)
+	row.add_child(h)
+	var info := UIKit.vbox(2)
+	info.custom_minimum_size.x = 470
+	var lv: int = run.level_of(tr)
+	var pips := ""
+	for i in d["costs"].size():
+		pips += "●" if i < lv else "○"
+	pips += "  ◆" if run.branches.has(tr) else "  ◇"
+	var title := UIKit.hbox(10)
+	title.add_child(UIKit.title("%s %s" % [d.get("icon", ""), d["name"]], 24))
+	title.add_child(UIKit.label(pips, 22, null, UIKit.OAK.darkened(0.2)))
+	info.add_child(title)
+	var txt := UIKit.label(d["text"], 17)
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(txt)
+	h.add_child(info)
+	var cost: int = run.upgrade_cost(tr)
+	if run.branches.has(tr):
+		var opt: Dictionary = d["branch"]["options"][run.branches[tr]]
+		var l := UIKit.label("Mastered: %s\n%s" % [opt["name"], opt["text"]], 17, null, Color("#5a3a7a"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 300
+		h.add_child(l)
+	elif lv < d["costs"].size():
+		var b := UIKit.button("Upgrade — %d" % cost, 20, 200)
+		b.disabled = run.coins < cost
+		b.pressed.connect(func(): _buy_upgrade(tr, ""))
+		h.add_child(b)
+	else:
+		var opts := UIKit.vbox(4)
+		for o in d["branch"]["options"]:
+			var od: Dictionary = d["branch"]["options"][o]
+			var b := UIKit.button("%s — %d" % [od["name"], cost], 18, 300)
+			b.tooltip_text = od["text"]
+			b.disabled = run.coins < cost
+			b.pressed.connect(func(): _buy_upgrade(tr, o))
+			opts.add_child(b)
+			var ol := UIKit.label(od["text"], 15, null, Color(UIKit.DAY_TEXT, 0.7))
+			ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ol.custom_minimum_size.x = 300
+			opts.add_child(ol)
+		h.add_child(opts)
+	return row
+
+
+func _buy_upgrade(tr: String, opt: String) -> void:
+	var r: Dictionary = game.run.buy_upgrade(tr, opt)
+	if r["ok"]:
+		game.audio.play("evolve" if opt != "" else "buy")
+		if tr == "capacity" or tr == "filtration" or tr == "decor":
+			game._sync_views(true)
+		show_day()
+	else:
+		toast(r["reason"])
+
+
+func _items_tab(v: VBoxContainer) -> void:
+	var run = game.run
+	v.add_child(UIKit.italic("Give an item to a fish (two each). Care supplies are always in stock.", 18))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	for i in run.shop_items.size():
+		var id: String = run.shop_items[i]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _card_box(id))
+		card.custom_minimum_size = Vector2(410, 0)
+		var cv := UIKit.vbox(2)
+		card.add_child(cv)
+		if id == "":
+			cv.add_child(UIKit.italic("— sold —", 18, Color(UIKit.DAY_TEXT, 0.5)))
+		else:
+			var d: Dictionary = run.item_defs[id]
+			cv.add_child(UIKit.title("%s — %d" % [d["name"], run.item_price(id)], 22))
+			cv.add_child(UIKit.label(d["text"], 17))
+			var b := UIKit.button("Give to…", 18, 140)
+			b.disabled = run.coins < run.item_price(id)
+			b.pressed.connect(func(): _pick_fish("Give %s to:" % d["name"], func(fid): return run.buy_item(i, fid)))
+			cv.add_child(b)
+		grid.add_child(card)
+	v.add_child(UIKit.title("Care", 24))
+	var care := UIKit.hbox(10)
+	var heal := UIKit.button("Healing Flakes — %d" % RunState.HEAL_COST, 19)
+	heal.tooltip_text = "Heal one fish to full."
+	heal.pressed.connect(func(): _pick_fish("Heal which fish?", func(fid): return run.heal(fid)))
+	care.add_child(heal)
+	var cure := UIKit.button("Medicated Flakes — %d" % RunState.CURE_COST, 19)
+	cure.tooltip_text = "Cure all ailments on one fish."
+	cure.pressed.connect(func(): _pick_fish("Cure which fish?", func(fid): return run.cure(fid)))
+	care.add_child(cure)
+	var wc := UIKit.button("Water Conditioner — %d" % RunState.WATER_CHANGE_COST, 19)
+	wc.tooltip_text = "Removes 40 grime."
+	wc.pressed.connect(func():
+		var r: Dictionary = run.water_change()
+		if r["ok"]:
+			game.audio.play("splash")
+			game.tank.set_grime(run.grime / 100.0)
+			show_day()
+		else:
+			toast(r["reason"]))
+	care.add_child(wc)
+	v.add_child(care)
+
+
+func _pick_fish(title: String, action: Callable) -> void:
+	if _picker != null and is_instance_valid(_picker):
+		_picker.queue_free()
+	var p := UIKit.panel(true)
+	_picker = p
+	_place(p, Control.PRESET_CENTER, Vector2(-420, -120), Vector2(840, 0))
+	var v := UIKit.vbox(8)
+	p.add_child(v)
+	v.add_child(UIKit.title(title, 28))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	v.add_child(grid)
+	for f in game.run.fish:
+		var b := UIKit.button("%s (%s) · HP %d/%d · items %d" % [f["name"], game.db.breeds[f["breed"]]["name"], int(f["hp"]), int(game.run.max_hp(f)), f["items"].size()], 17, 260)
+		b.pressed.connect(func():
+			var r: Dictionary = action.call(f["id"])
+			if r["ok"]:
+				game.audio.play("heal")
+				var fv = game.views.get(f["id"])
+				if fv:
+					fv.on_heal(0)
+				game._sync_views(true)
+				show_day()
+			else:
+				toast(r["reason"]))
+		grid.add_child(b)
+	var c := UIKit.button("Cancel", 18)
+	c.pressed.connect(func(): p.queue_free())
+	v.add_child(c)
 
 
 func _top_bar(day: bool) -> void:
@@ -264,40 +491,6 @@ func _grime_meter() -> Control:
 	return v
 
 
-func _shop_card(i: int) -> Control:
-	var run = game.run
-	var breed: String = run.shop[i]
-	var card := ShopCard.new()
-	card.ui = self
-	card.index = i
-	card.breed = breed
-	card.add_theme_stylebox_override("panel", _card_box(breed))
-	card.custom_minimum_size = Vector2(350, 0)
-	if breed == "":
-		card.add_child(UIKit.italic("— sold —", 18, Color(UIKit.DAY_TEXT, 0.5)))
-		return card
-	var def: Dictionary = game.db.breeds[breed]
-	var v := UIKit.vbox(2)
-	card.add_child(v)
-	var top := UIKit.hbox(8)
-	top.add_child(_swatch(def))
-	var name_l := UIKit.title(def["name"], 24)
-	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(name_l)
-	top.add_child(UIKit.title("%d" % run.price(breed), 24, UIKit.SUNBEAM.darkened(0.3)))
-	v.add_child(top)
-	v.add_child(UIKit.label("Tier %d · %s · %s lane" % [def["tier"], def["role"].capitalize(), def["preferred_lane"]], 17, null, Color(UIKit.DAY_TEXT, 0.75)))
-	var ab := UIKit.label(def["text"]["ability"], 17)
-	ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ab.custom_minimum_size.x = 300
-	v.add_child(ab)
-	var twins: Array = run.fish.filter(func(f): return f["breed"] == breed)
-	if not twins.is_empty():
-		v.add_child(UIKit.italic("Twin in the tank! Drag onto %s to evolve." % twins[0]["name"], 17, Color("#7a3a8a")))
-	card.tooltip_text = "%s\n%s\nHP %d · ATK %d" % [def["text"]["innate"], def["text"]["ability"], def["stats"]["hp"], def["stats"]["atk"]]
-	return card
-
-
 func _card_box(breed: String) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("#fff6de") if breed != "" else Color(0, 0, 0, 0.05)
@@ -318,33 +511,12 @@ func _swatch(def: Dictionary) -> Control:
 	return c
 
 
-func buy(i: int, merge_into := -1) -> void:
-	var run = game.run
-	var r: Dictionary = run.buy(i, merge_into)
-	if not r["ok"]:
-		toast(r["reason"])
-		game.audio.play("click")
-		return
-	if r["merged"]:
-		game.audio.play("evolve")
-		game.narrator.say("evolve", {"name": r["fish"]["name"]}, true)
-		var v = game.views.get(r["fish"]["id"])
-		if v:
-			v.on_cast(Color(1.0, 0.9, 0.5))
-			game.tank.bubbles_at(v.target, 20)
-	else:
-		game.audio.play("buy")
-		game.audio.play("splash", -6.0)
-	game._sync_views(true)
-	show_day()
-
-
-func _fish_card(f: Dictionary, day: bool) -> Control:
+func _fish_card(f: Dictionary, care: bool) -> Control:
 	var run = game.run
 	var def: Dictionary = game.db.breeds[f["breed"]]
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _card_box(f["breed"]))
-	p.custom_minimum_size = Vector2(225, 0)
+	p.custom_minimum_size = Vector2(205, 0)
 	var v := UIKit.vbox(2)
 	p.add_child(v)
 	var top := UIKit.hbox(6)
@@ -361,9 +533,15 @@ func _fish_card(f: Dictionary, day: bool) -> Control:
 		al.tooltip_text = "\n".join(f["ailments"].map(func(a): return RunState.AILMENTS[a]))
 		al.mouse_filter = Control.MOUSE_FILTER_PASS
 		v.add_child(al)
-	if day:
+	if not f["items"].is_empty():
+		var il := UIKit.label("◈ " + ", ".join(f["items"].map(func(i): return run.item_defs[i]["name"])), 15, null, Color("#5a3a7a"))
+		v.add_child(il)
+	if care:
+		pass
+	else:
 		var row := UIKit.hbox(4)
 		var heal := UIKit.button("Heal %d" % RunState.HEAL_COST, 16)
+		heal.visible = false
 		heal.tooltip_text = "Healing Flakes: restore half of max HP."
 		heal.disabled = f["hp"] >= mhp - 0.5
 		heal.pressed.connect(func():
@@ -378,7 +556,7 @@ func _fish_card(f: Dictionary, day: bool) -> Control:
 			else:
 				toast(r["reason"]))
 		row.add_child(heal)
-		if not f["ailments"].is_empty():
+		if false:
 			var cure := UIKit.button("Cure %d" % RunState.CURE_COST, 16)
 			cure.tooltip_text = "Medicated Flakes: remove all ailments."
 			cure.pressed.connect(func():
@@ -558,6 +736,12 @@ func show_night() -> void:
 		b.pressed.connect(func(): game.use_power(p))
 		bh.add_child(b)
 		_night_hud[p] = [b, keys[p]]
+	var acts := UIKit.label("", 19, null, UIKit.BONE)
+	acts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(acts, Control.PRESET_CENTER_BOTTOM, Vector2(-700, -160), Vector2(1400, 30))
+	acts.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	acts.add_theme_constant_override("outline_size", 6)
+	_night_hud["acts"] = acts
 	var speed := UIKit.button("1×", 22, 70)
 	speed.custom_minimum_size.y = 64
 	speed.tooltip_text = "Toggle 2× speed (Space)."
@@ -580,6 +764,11 @@ func _update_night_hud() -> void:
 		if game.pending_power == p:
 			b.text = "Click a fish…"
 	_night_hud["speed"].text = "%d×" % int(game.sim_speed)
+	var cd := func(k: String) -> String:
+		var c: float = sim.action_cd[k]
+		return "ready" if c <= 0.0 else "%ds" % ceili(c)
+	_night_hud["acts"].text = "Click invader: bite %d   ·   Drag invader: flick (%s)   ·   Drag fish → invader: command (%s)   ·   Right-click: food (%s)" % [
+		int(sim.mods.get("click_damage", 3.0)), cd.call("flick"), cd.call("command"), cd.call("pellet")]
 
 
 # ── dawn & chest ───────────────────────────────────────────────────────────────
@@ -739,57 +928,6 @@ func toggle_pause() -> void:
 
 
 # ── drag & drop widgets ────────────────────────────────────────────────────────
-
-class ShopCard extends PanelContainer:
-	## Click to buy as a new fish; drag onto a twin in the tank to evolve it.
-	var ui
-	var index := 0
-	var breed := ""
-
-	func _ready() -> void:
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		gui_input.connect(_on_gui_input)
-
-	func _on_gui_input(ev: InputEvent) -> void:
-		if breed != "" and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
-			if get_global_rect().has_point(get_global_mouse_position()):
-				ui.buy(index)
-
-	func _get_drag_data(_p: Vector2):
-		if breed == "":
-			return null
-		var prev := Label.new()
-		prev.text = "  " + ui.game.db.breeds[breed]["name"] + " → drop on a twin  "
-		prev.add_theme_font_override("font", UIKit.title_font)
-		prev.add_theme_font_size_override("font_size", 26)
-		prev.add_theme_color_override("font_color", UIKit.DAY_TEXT)
-		var bg := PanelContainer.new()
-		bg.add_theme_stylebox_override("panel", UIKit.panel_box(true))
-		bg.add_child(prev)
-		set_drag_preview(bg)
-		return {"shop": index, "breed": breed}
-
-
-class DropCatcher extends Control:
-	var ui
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_PASS
-
-	func _can_drop_data(_p: Vector2, data) -> bool:
-		return data is Dictionary and data.has("shop")
-
-	func _drop_data(p: Vector2, data) -> void:
-		var v = ui.game.view_at(p, 130.0)
-		if v != null:
-			var f = ui.game.run.get_fish(v.fish_id)
-			if f != null and f["breed"] == data["breed"]:
-				ui.buy(data["shop"], f["id"])
-				return
-			ui.toast("Only twins can merge. That's a %s." % ui.game.db.breeds[f["breed"]]["name"])
-			return
-		ui.buy(data["shop"])
-
 
 class SlotBox extends PanelContainer:
 	var ui

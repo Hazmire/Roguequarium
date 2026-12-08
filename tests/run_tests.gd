@@ -21,6 +21,9 @@ func _init() -> void:
 	test_every_night_terminates()
 	test_shop_buy_merge()
 	test_powers_and_manual_coins()
+	test_upgrades_and_items()
+	test_player_actions()
+	test_fish_keep_moving()
 	test_bot_runs()
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -93,7 +96,7 @@ func test_leash_keeps_backline_home() -> void:
 			if u["side"] == "ally" and u["lane"] == "back" and u["alive"]:
 				# separation can nudge slightly past the leash
 				worst = maxf(worst, u["pos"].distance_to(u["home"]) - u["leash"])
-	check(worst < 0.8, "backline fish stay near their lane (overshoot %.2f)" % worst)
+	check(worst < 2.5, "backline fish stay near their lane zone (overshoot %.2f)" % worst)
 
 
 func test_dead_allies_leave_skeletons() -> void:
@@ -174,6 +177,11 @@ func test_bot_runs() -> void:
 				rs.buy(i, twin["id"] if twin != null else -1)
 			if rs.grime >= 40.0:
 				rs.water_change()
+			for tr in ["decor", "filtration", "capacity", "heater", "finger"]:
+				var c := rs.upgrade_cost(tr)
+				if c > 0 and rs.coins - c >= 20:
+					var opts: Dictionary = rs.track_def(tr).get("branch", {}).get("options", {})
+					rs.buy_upgrade(tr, opts.keys()[0] if rs.level_of(tr) >= 3 else "")
 			for sk in rs.skeletons.duplicate():
 				rs.bury(sk["id"])
 			if rs.team().is_empty():
@@ -196,3 +204,79 @@ func test_bot_runs() -> void:
 			wins += 1
 	print("     bot: won %d/%d runs; reached nights 1-3, boss: %s" % [wins, runs, str(reached.slice(0, 4))])
 	check(wins > 0 and wins < runs, "the act is winnable but not trivial for a naive bot")
+
+
+func test_upgrades_and_items() -> void:
+	var rs := RunState.new(db, 7)
+	rs.new_run()
+	rs.coins = 2000
+	for i in 3:
+		rs.buy_upgrade("capacity")
+	check(rs.max_slots() == 9 and rs.lane_slots("front") == 3, "three capacity levels open a third slot in every lane")
+	var r := rs.buy_upgrade("capacity")
+	check(not r["ok"], "the branch needs a choice")
+	r = rs.buy_upgrade("capacity", "nursery")
+	check(r["ok"] and rs.upgrade_cost("capacity") == -1, "choosing a specialist path maxes the track")
+	rs.shop = ["goldie", "", "", "", ""]
+	var g: Dictionary = rs.buy(0)["fish"]
+	check(g["level"] == 2, "Nursery: new fish arrive at level 2")
+	rs.buy_upgrade("finger")
+	check(rs.sim_mods()["click_damage"] == 4.0, "Sharp Finger raises click damage")
+	rs.shop_items = ["shell_plate", "shark_tooth", "", ""]
+	var before := rs.max_hp(g)
+	rs.buy_item(0, g["id"])
+	check(rs.max_hp(g) > before * 1.19, "items change a fish's stats")
+	rs.buy_item(1, g["id"])
+	rs.shop_items = ["swift_fin", "", "", ""]
+	check(not rs.buy_item(0, g["id"])["ok"], "a fish carries at most two items")
+
+
+func test_player_actions() -> void:
+	var rs := RunState.new(db, 3)
+	rs.new_run()
+	var sim := rs.make_sim()
+	sim.auto_collect = false
+	var clicked := false
+	var commanded := false
+	var fed := false
+	var flung := false
+	var slammed := false
+	while not sim.finished and sim.t < 60.0:
+		sim.step()
+		var enemies := sim.units.filter(func(u): return u["side"] == "enemy" and u["alive"])
+		if enemies.is_empty():
+			continue
+		var e: Dictionary = enemies[0]
+		clicked = sim.player_click(e["id"]) or clicked
+		if not commanded:
+			commanded = sim.command(sim.units[0]["id"], e["id"])
+		if not fed and sim.t > 5.0:
+			fed = sim.drop_pellet(sim.units[0]["pos"] + Vector2(0, 0.3))
+		if not flung and sim.t > 4.0:
+			flung = sim.flick(e["id"], Vector2(16, 0))
+	for ev in sim.events:
+		if ev["type"] == "slam":
+			slammed = true
+	var player_hits := sim.events.filter(func(ev): return ev["type"] == "hit" and ev["src"] == -2).size()
+	var eaten := sim.events.filter(func(ev): return ev["type"] == "pellet_eaten").size()
+	check(clicked and player_hits > 10, "clicking invaders damages them (%d hits)" % player_hits)
+	check(commanded, "dragging a fish onto an invader commands it")
+	check(fed and eaten == 1, "a fish swims to a dropped pellet and eats it")
+	check(flung and slammed, "flicked invaders slam into the glass")
+
+
+func test_fish_keep_moving() -> void:
+	var s := sim_for(1, 9)
+	var travelled := {}
+	var last := {}
+	while not s.finished and s.t < 40.0:
+		s.step()
+		for u in s.units:
+			if u["side"] == "ally" and u["alive"]:
+				if last.has(u["id"]):
+					travelled[u["id"]] = travelled.get(u["id"], 0.0) + last[u["id"]].distance_to(u["pos"])
+				last[u["id"]] = u["pos"]
+	var least := INF
+	for k in travelled:
+		least = minf(least, travelled[k] / 40.0)
+	check(least > 0.6, "every fish keeps swimming during the fight (slowest %.2f u/s)" % least)

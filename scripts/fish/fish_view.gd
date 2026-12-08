@@ -35,6 +35,9 @@ var wander := false         # day mode: drift around a home point
 var home := Vector2.ZERO
 var speed := 2.0
 var extra_scale := 1.0
+var in_bag := false         # shown inside a shop bag: tiny wiggle room
+var track := false          # night: follow the sim body exactly
+var sim_vel := Vector2.ZERO
 
 var pivot: Node3D
 var mesh: MeshInstance3D
@@ -131,7 +134,12 @@ func _process(delta: float) -> void:
 		_process_dead(delta)
 		return
 
-	if wander:
+	if in_bag:
+		_wander_t -= delta
+		if _wander_t <= 0.0:
+			_wander_t = _rng.randf_range(0.8, 2.0)
+			target = Vector2(_rng.randf_range(-0.25, 0.25), _rng.randf_range(-0.2, 0.15))
+	elif wander:
 		_wander_t -= delta
 		if _wander_t <= 0.0:
 			_wander_t = _rng.randf_range(1.5, 4.0)
@@ -140,18 +148,23 @@ func _process(delta: float) -> void:
 			target.y = clampf(target.y, -3.6, 3.8)
 
 	var pos := Vector2(position.x, position.y)
-	var to := target - pos
-	var desired := to * 4.0
-	if wander:
-		desired = desired.limit_length(speed * 0.45)
-	vel = vel.lerp(desired, clampf(delta * 6.0, 0.0, 1.0))
 	_knock = _knock.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
-	pos += vel * delta + _knock * delta
+	if track:
+		# the sim already integrates real steering; follow it tightly and read its velocity
+		vel = vel.lerp(sim_vel, clampf(delta * 10.0, 0.0, 1.0))
+		pos = pos.lerp(target, clampf(delta * 14.0, 0.0, 1.0)) + _knock * delta
+	else:
+		var to := target - pos
+		var desired := to * 4.0
+		if wander or in_bag:
+			desired = desired.limit_length(speed * (0.15 if in_bag else 0.45))
+		vel = vel.lerp(desired, clampf(delta * 6.0, 0.0, 1.0))
+		pos += vel * delta + _knock * delta
 	if grabbed:
 		pos += Vector2(sin(Time.get_ticks_msec() * 0.03), cos(Time.get_ticks_msec() * 0.027)) * 0.02
-	position = Vector3(pos.x, pos.y, sin(_phase * 0.13 + fish_id) * 0.25)
+	position = Vector3(pos.x, pos.y, 0.0 if in_bag else sin(_phase * 0.13 + fish_id) * 0.25)
 
-	if absf(vel.x) > 0.25:
+	if absf(vel.x) > (0.05 if in_bag else 0.25):
 		facing = signf(vel.x)
 	if _mode() == 0:
 		var yaw := -0.32 if facing > 0 else PI + 0.32

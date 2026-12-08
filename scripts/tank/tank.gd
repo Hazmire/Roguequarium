@@ -22,6 +22,7 @@ var kelp_mats: Array[ShaderMaterial] = []
 var bubbles: GPUParticles3D
 var burst: GPUParticles3D
 var droplets: GPUParticles3D
+var spray: GPUParticles3D
 
 var daylight := 0.0
 var grime := 0.0
@@ -113,6 +114,19 @@ func bleed(pos: Vector2, amount: float, dir := Vector2.ZERO) -> void:
 		_emit(burst, Vector3(pos.x + randf_range(-0.2, 0.2), pos.y, 0.3), Vector3(randf_range(-0.4, 0.4), randf_range(0.6, 1.6), 0))
 
 
+## Something lands in the water: spray above, a wave on the surface, a downward push, bubbles.
+func splash(x: float, strength: float) -> void:
+	var top := TANK.end.y
+	splash_surface(x, 2.5 * strength)
+	for i in int(24 * strength):
+		var v := Vector3(randf_range(-2.0, 2.0), randf_range(3.0, 7.0) * strength, randf_range(-1.0, 1.5))
+		_emit(spray, Vector3(x + randf_range(-0.4, 0.4), top + 0.05, randf_range(-0.3, 0.6)), v)
+	for k in 5:
+		fluid.splat(Vector2(x + randf_range(-0.6, 0.6), top - 0.4), Vector2(randf_range(-3.0, 3.0), -18.0 * strength), 0.9)
+	bubbles_at(Vector2(x, top - 0.8), int(16 * strength))
+	shake(0.15 * strength)
+
+
 func bubbles_at(pos: Vector2, n: int) -> void:
 	for i in n:
 		_emit(burst, Vector3(pos.x + randf_range(-0.3, 0.3), pos.y + randf_range(-0.2, 0.2), randf_range(-0.3, 0.6)),
@@ -202,6 +216,7 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-72, -18, 0)
 	sun.shadow_enabled = true
+	sun.light_cull_mask = 1
 	sun.shadow_blur = 2.0
 	add_child(sun)
 
@@ -248,11 +263,21 @@ func _build_tank() -> void:
 	backdrop_mat = _shader_mat("res://shaders/backdrop.gdshader")
 	var back := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(22.0, 12.0)
+	q.size = Vector2(16.5, 10.2)
 	back.mesh = q
 	back.material_override = backdrop_mat
-	back.position = Vector3(0, 0.4, -DEPTH * 0.5)
+	back.position = Vector3(0, 0.45, -DEPTH * 0.5)
 	add_child(back)
+	# side walls of water so close-up views never see past the glass
+	for sx in [-1.0, 1.0]:
+		var side := MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(DEPTH, 10.2)
+		side.mesh = sq
+		side.material_override = backdrop_mat
+		side.position = Vector3(8.2 * sx, 0.45, 0.0)
+		side.rotation.y = PI / 2.0
+		add_child(side)
 
 	gravel_mat = _shader_mat("res://shaders/gravel.gdshader")
 	var gravel := MeshInstance3D.new()
@@ -372,6 +397,35 @@ func _build_particles() -> void:
 	droplets.visibility_aabb = AABB(Vector3(-9, -5, -2), Vector3(18, 11, 4))
 	add_child(droplets)
 
+	spray = GPUParticles3D.new()
+	spray.amount = 200
+	spray.lifetime = 1.2
+	spray.emitting = true
+	spray.amount_ratio = 0.0
+	var smat := ParticleProcessMaterial.new()
+	smat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
+	smat.gravity = Vector3(0, -14.0, 0)
+	smat.scale_min = 0.6
+	smat.scale_max = 1.6
+	smat.scale_curve = curve
+	spray.process_material = smat
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	sm.radial_segments = 6
+	sm.rings = 3
+	var ssm := StandardMaterial3D.new()
+	ssm.albedo_color = Color(0.85, 0.95, 1.0)
+	ssm.roughness = 0.05
+	ssm.metallic_specular = 1.0
+	ssm.emission_enabled = true
+	ssm.emission = Color(0.5, 0.65, 0.7)
+	ssm.emission_energy_multiplier = 0.5
+	sm.material = ssm
+	spray.draw_pass_1 = sm
+	spray.visibility_aabb = AABB(Vector3(-10, -6, -3), Vector3(20, 18, 6))
+	add_child(spray)
+
 
 func _rock(pos: Vector3, size: float, rng: RandomNumberGenerator) -> void:
 	var m := MeshInstance3D.new()
@@ -429,6 +483,8 @@ func _box(size: Vector3, col: Color, pos: Vector3) -> MeshInstance3D:
 	mat.roughness = 0.7
 	m.material_override = mat
 	m.position = pos
+	if absf(pos.x) > 8.6 or pos.y < -5.0 or pos.z < -5.0:
+		m.layers = 2          # room furniture: lamp-lit, not sun-lit
 	add_child(m)
 	return m
 

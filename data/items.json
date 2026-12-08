@@ -1,0 +1,76 @@
+{
+  "shark_tooth": {
+    "name": "Shark Tooth",
+    "price": 35,
+    "text": "+20% attack.",
+    "effects": {
+      "atk_mult": 1.2
+    }
+  },
+  "shell_plate": {
+    "name": "Shell Plate",
+    "price": 35,
+    "text": "+20% max HP.",
+    "effects": {
+      "hp_mult": 1.2
+    }
+  },
+  "swift_fin": {
+    "name": "Swift Fin",
+    "price": 30,
+    "text": "+25% speed and +10% attack speed.",
+    "effects": {
+      "speed_mult": 1.25,
+      "interval_mult": 0.9
+    }
+  },
+  "iron_scale": {
+    "name": "Iron Scale",
+    "price": 40,
+    "text": "+12% armour.",
+    "effects": {
+      "armor_add": 0.12
+    }
+  },
+  "glow_bead": {
+    "name": "Glow Bead",
+    "price": 30,
+    "text": "Abilities charge 30% faster.",
+    "effects": {
+      "mana_mult": 1.3
+    }
+  },
+  "leech_barb": {
+    "name": "Leech Barb",
+    "price": 45,
+    "text": "Heals for 15% of damage dealt.",
+    "effects": {
+      "lifesteal": 0.15
+    }
+  },
+  "lucky_pearl": {
+    "name": "Lucky Pearl",
+    "price": 30,
+    "text": "25% chance to drop a coin on each hit.",
+    "effects": {
+      "coin_on_hit": 0.25
+    }
+  },
+  "spiked_collar": {
+    "name": "Spiked Collar",
+    "price": 35,
+    "text": "Attackers take 4 damage back.",
+    "effects": {
+      "thorns": 4.0
+    }
+  },
+  "big_heart": {
+    "name": "Big Heart",
+    "price": 50,
+    "text": "+35% max HP, -10% speed.",
+    "effects": {
+      "hp_mult": 1.35,
+      "speed_mult": 0.9
+    }
+  }
+}

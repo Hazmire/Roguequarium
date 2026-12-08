@@ -9,7 +9,7 @@ const NIGHTS := 3                       # then the boss
 const BASE_SLOTS := 6
 const LANES := ["back", "mid", "front"]
 const REROLL_COST := 5
-const HEAL_COST := 8                    # Healing Flakes: +50% max HP
+const HEAL_COST := 12                   # Healing Flakes: heal to full
 const WATER_CHANGE_COST := 20           # −40 grime
 const CURE_COST := 12                   # Medicated Flakes: remove ailments
 const XP_PER_LEVEL := 70                # level n → n+1 costs XP_PER_LEVEL * n
@@ -37,6 +37,9 @@ var grime := 0.0
 var cards: Array = []
 var mods: Dictionary = {}
 var shop: Array = []                    # breed ids ("" = sold)
+var shop_items: Array = []              # item ids ("" = sold)
+var upgrades: Dictionary = {}           # track id -> level (0..3)
+var branches: Dictionary = {}           # track id -> chosen option id
 var shop_locked := false
 var stats := {"kills": 0, "coins_earned": 0, "deaths": 0, "nights": 0}
 var last_report: Dictionary = {}
@@ -50,7 +53,20 @@ func _init(content_db, p_seed: int = 0) -> void:
 	rng.seed = seed_value
 
 
+var upgrade_defs: Dictionary = {}
+var item_defs: Dictionary = {}
+
+
+func _load_json(path: String) -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
 func new_run() -> void:
+	upgrade_defs = _load_json("res://data/upgrades.json")
+	item_defs = _load_json("res://data/items.json")
+	upgrades.clear()
+	branches.clear()
 	coins = 90
 	night = 0
 	fish.clear()
@@ -77,8 +93,10 @@ func _add_fish(breed: String, p_name := "") -> Dictionary:
 	var f := {
 		"id": _next_id, "breed": breed, "name": p_name if p_name != "" else _new_name(),
 		"level": 1, "xp": 0, "evo": 0, "hp": 0.0, "lane": "", "slot": -1,
-		"scars": [], "ailments": [], "kills": 0, "nights": 0,
+		"scars": [], "ailments": [], "kills": 0, "nights": 0, "items": [],
 	}
+	if has_branch("nursery"):
+		f["level"] = 2
 	_next_id += 1
 	if p_name != "":
 		_used_names.append(p_name)
@@ -100,7 +118,19 @@ func breed_def(breed: String) -> Dictionary:
 
 
 func stats_of(f: Dictionary) -> Dictionary:
-	return CombatSim.ally_stats(breed_def(f["breed"]), f["level"], f["evo"], f["ailments"], mods)
+	return CombatSim.ally_stats(breed_def(f["breed"]), f["level"], f["evo"], f["ailments"], sim_mods(), item_fx(f))
+
+
+func item_fx(f: Dictionary) -> Dictionary:
+	var fx := {}
+	for id in f.get("items", []):
+		for k in item_defs.get(id, {}).get("effects", {}):
+			var v = item_defs[id]["effects"][k]
+			if k.ends_with("_mult"):
+				fx[k] = fx.get(k, 1.0) * v
+			else:
+				fx[k] = fx.get(k, 0.0) + v
+	return fx
 
 
 func max_hp(f: Dictionary) -> float:
@@ -108,7 +138,12 @@ func max_hp(f: Dictionary) -> float:
 
 
 func max_slots() -> int:
-	return BASE_SLOTS + int(mods.get("slot_delta", 0))
+	return BASE_SLOTS + mini(level_of("capacity"), 3) + int(mods.get("slot_delta", 0))
+
+
+## Lanes gain a third slot as Tank Capacity levels up: back, then mid, then front.
+func lane_slots(lane: String) -> int:
+	return 3 if LANES.find(lane) < mini(level_of("capacity"), 3) else 2
 
 
 func xp_to_next(f: Dictionary) -> int:
@@ -130,6 +165,11 @@ func roll_shop() -> void:
 		shop_locked = false
 		return
 	shop.clear()
+	shop_items.clear()
+	var iids: Array = item_defs.keys()
+	for i in 4:
+		if not iids.is_empty():
+			shop_items.append(iids[rng.randi() % iids.size()])
 	var ids: Array = content.breeds.keys()
 	for i in 5:
 		var tier := 1 if rng.randf() < 0.65 else 2
@@ -209,7 +249,7 @@ func heal(id: int) -> Dictionary:
 	if coins < HEAL_COST:
 		return {"ok": false, "reason": "Not enough coins."}
 	coins -= HEAL_COST
-	f["hp"] = minf(f["hp"] + max_hp(f) * 0.5, max_hp(f))
+	f["hp"] = max_hp(f)
 	return {"ok": true}
 
 
@@ -267,7 +307,7 @@ func _auto_place(f: Dictionary) -> void:
 	var pref: String = breed_def(f["breed"]).get("preferred_lane", "mid")
 	var order := [pref] + LANES.filter(func(l): return l != pref)
 	for lane in order:
-		for slot in 2:
+		for slot in lane_slots(lane):
 			if occupant(lane, slot) == null:
 				f["lane"] = lane
 				f["slot"] = slot
@@ -304,14 +344,18 @@ func team() -> Array:
 	for f in fish:
 		if f["lane"] == "":
 			continue
-		t.append({"breed": f["breed"], "lane": f["lane"], "slot": f["slot"], "name": f["name"], "fish_id": f["id"],
-			"hp": f["hp"], "level": f["level"], "evo": f["evo"], "ailments": f["ailments"]})
+		var m := {"breed": f["breed"], "lane": f["lane"], "slot": f["slot"], "name": f["name"], "fish_id": f["id"],
+			"hp": f["hp"], "level": f["level"], "evo": f["evo"], "ailments": f["ailments"], "items": item_fx(f)}
+		if has_branch("schooling"):
+			var mates := fish.filter(func(o): return o != f and o["lane"] == f["lane"]).size()
+			m["stat_mult"] = 1.0 + 0.06 * mates
+		t.append(m)
 	return t
 
 
 func make_sim(seed_offset := 0) -> CombatSim:
 	var sim := CombatSim.new()
-	sim.setup(content, team(), night_def(), seed_value * 31 + night * 7 + seed_offset, mods, coins)
+	sim.setup(content, team(), night_def(), seed_value * 31 + night * 7 + seed_offset, sim_mods(), coins)
 	return sim
 
 
@@ -358,8 +402,10 @@ func apply_night(sim: CombatSim) -> Dictionary:
 ## Dawn bookkeeping after a survived night. Returns {grime_delta, ailments: [[name, ailment]], tidy, interest, regen}
 func dawn(report: Dictionary) -> Dictionary:
 	var d := {"grime_before": grime, "ailments": [], "tidy": 0.0, "interest": 0}
-	var gm := float(mods.get("grime_mult", 1.0))
-	grime += (skeletons.size() * 12.0 + report.get("rot", 0) * 2.0) * gm
+	var gm := float(mods.get("grime_mult", 1.0)) * pow(0.8, level_of("filtration"))
+	var bones := 0.0 if has_branch("bone_filter") else skeletons.size() * 12.0
+	grime += (bones + report.get("rot", 0) * 2.0) * gm
+	d["tidy"] += 5.0 * level_of("filtration")
 	for f in fish:
 		if breed_def(f["breed"]).get("innate", "") == "tidy":
 			d["tidy"] += 10.0 + 2.0 * f["evo"]
@@ -381,6 +427,11 @@ func dawn(report: Dictionary) -> Dictionary:
 		f["ailments"].append(a)
 		f["hp"] = minf(f["hp"], max_hp(f))
 		d["ailments"].append([f["name"], a])
+	if has_branch("medicated_water"):
+		for f in fish:
+			if not f["ailments"].is_empty():
+				d["cured"] = [f["name"], f["ailments"].pop_front()]
+				break
 	# rest: regain a quarter of max HP
 	for f in fish:
 		f["hp"] = minf(f["hp"] + max_hp(f) * 0.25, max_hp(f))
@@ -447,3 +498,102 @@ func choose_card(id: String) -> void:
 
 func is_defeated() -> bool:
 	return fish.is_empty() and coins < 30
+
+
+# ── upgrades (desk: Tank & Hands) ──────────────────────────────────────────────
+
+func track_def(track: String) -> Dictionary:
+	for sec in upgrade_defs:
+		if upgrade_defs[sec].has(track):
+			return upgrade_defs[sec][track]
+	return {}
+
+
+func level_of(track: String) -> int:
+	return int(upgrades.get(track, 0))
+
+
+func has_branch(option: String) -> bool:
+	return branches.values().has(option)
+
+
+## Next cost for a track: a level, then the branch; -1 when maxed.
+func upgrade_cost(track: String) -> int:
+	var d := track_def(track)
+	var lv := level_of(track)
+	var costs: Array = d.get("costs", [])
+	if lv < costs.size():
+		return int(costs[lv])
+	if not branches.has(track):
+		return int(d.get("branch", {}).get("cost", -1))
+	return -1
+
+
+func buy_upgrade(track: String, option := "") -> Dictionary:
+	var d := track_def(track)
+	if d.is_empty():
+		return {"ok": false, "reason": "?"}
+	var cost := upgrade_cost(track)
+	if cost < 0:
+		return {"ok": false, "reason": "Fully upgraded."}
+	if coins < cost:
+		return {"ok": false, "reason": "Not enough coins."}
+	var lv := level_of(track)
+	if lv < d["costs"].size():
+		coins -= cost
+		upgrades[track] = lv + 1
+		return {"ok": true}
+	if not d.get("branch", {}).get("options", {}).has(option):
+		return {"ok": false, "reason": "Choose a path."}
+	coins -= cost
+	branches[track] = option
+	return {"ok": true, "branch": option}
+
+
+## Everything the sim needs: chest cards plus upgrades.
+func sim_mods() -> Dictionary:
+	var m := mods.duplicate()
+	var lv := func(k): return level_of(k)
+	m["click_damage"] = 2.0 + 2.0 * lv.call("finger")
+	m["coin_rain_mult"] = float(m.get("coin_rain_mult", 1.0)) * (1.0 + 0.2 * lv.call("magnet"))
+	m["coin_value_add"] = lv.call("magnet")
+	m["power_cooldown_mult"] = float(m.get("power_cooldown_mult", 1.0)) * pow(0.9, lv.call("steady"))
+	m["feeder_level"] = lv.call("feeder")
+	m["flick_damage"] = 10.0 + 8.0 * lv.call("flick")
+	m["decor_mult"] = 1.0 + 0.06 * lv.call("decor")
+	m["interval_mult"] = pow(0.94, lv.call("heater"))
+	for opt in branches.values():
+		m[opt] = true
+	if has_branch("skull_cairn"):
+		m["enemy_hp_mult"] = 0.88
+	if has_branch("treasure"):
+		m["bounty_add"] = 4
+	return m
+
+
+# ── items (desk: Items) ────────────────────────────────────────────────────────
+
+const MAX_ITEMS := 2
+
+
+func item_price(id: String) -> int:
+	return int(item_defs.get(id, {}).get("price", 30))
+
+
+func buy_item(i: int, fish_id: int) -> Dictionary:
+	if i < 0 or i >= shop_items.size() or shop_items[i] == "":
+		return {"ok": false, "reason": "Nothing there."}
+	var id: String = shop_items[i]
+	var f = get_fish(fish_id)
+	if f == null:
+		return {"ok": false, "reason": "Choose a fish."}
+	if f["items"].size() >= MAX_ITEMS:
+		return {"ok": false, "reason": "%s already carries %d items." % [f["name"], MAX_ITEMS]}
+	if coins < item_price(id):
+		return {"ok": false, "reason": "Not enough coins."}
+	coins -= item_price(id)
+	var old_max := max_hp(f)
+	f["items"].append(id)
+	f["hp"] = minf(f["hp"] * max_hp(f) / maxf(old_max, 1.0), max_hp(f))
+	shop_items[i] = ""
+	return {"ok": true, "item": id, "fish": f}

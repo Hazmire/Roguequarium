@@ -1,0 +1,213 @@
+{
+  "tank": {
+    "capacity": {
+      "name": "Tank Capacity",
+      "icon": "\u25a6",
+      "text": "Room for one more fish: opens a third slot in a lane.",
+      "costs": [
+        40,
+        70,
+        110
+      ],
+      "branch": {
+        "cost": 150,
+        "options": {
+          "nursery": {
+            "name": "Nursery",
+            "text": "New fish arrive at level 2."
+          },
+          "schooling": {
+            "name": "Schooling",
+            "text": "+6% stats for each other fish sharing a lane."
+          }
+        }
+      }
+    },
+    "filtration": {
+      "name": "Filtration",
+      "icon": "\u224b",
+      "text": "Grime builds 20% slower and 5 grime is scrubbed each dawn.",
+      "costs": [
+        30,
+        55,
+        90
+      ],
+      "branch": {
+        "cost": 120,
+        "options": {
+          "bone_filter": {
+            "name": "Bone Filter",
+            "text": "Skeletons no longer foul the water."
+          },
+          "medicated_water": {
+            "name": "Medicated Water",
+            "text": "One ailment is cured every dawn."
+          }
+        }
+      }
+    },
+    "decor": {
+      "name": "Coral Arch",
+      "icon": "\u273f",
+      "text": "Your fish deal +6% damage near the coral.",
+      "costs": [
+        35,
+        60,
+        100
+      ],
+      "branch": {
+        "cost": 140,
+        "options": {
+          "treasure": {
+            "name": "Sunken Treasure",
+            "text": "+4 coins for every kill."
+          },
+          "skull_cairn": {
+            "name": "Skull Cairn",
+            "text": "Invaders arrive with 12% less health."
+          }
+        }
+      }
+    },
+    "heater": {
+      "name": "Heater",
+      "icon": "\u2668",
+      "text": "Warm water: +6% attack speed.",
+      "costs": [
+        35,
+        60,
+        100
+      ],
+      "branch": {
+        "cost": 140,
+        "options": {
+          "thermal_vent": {
+            "name": "Thermal Vent",
+            "text": "Your fish regenerate 1 HP per second."
+          },
+          "boil": {
+            "name": "Boiling Front",
+            "text": "Enemies near your front lane take 3 damage per second."
+          }
+        }
+      }
+    }
+  },
+  "hands": {
+    "finger": {
+      "name": "Sharp Finger",
+      "icon": "\u261d",
+      "text": "Click invaders to hurt them: +2 damage per click.",
+      "costs": [
+        25,
+        45,
+        80
+      ],
+      "branch": {
+        "cost": 120,
+        "options": {
+          "nail_tap": {
+            "name": "Nail Tap",
+            "text": "Every 4th click stuns the target for 1s."
+          },
+          "glass_shard": {
+            "name": "Glass Shard",
+            "text": "Clicks make invaders bleed for 6 damage over 3s."
+          }
+        }
+      }
+    },
+    "magnet": {
+      "name": "Coin Sense",
+      "icon": "\u25ce",
+      "text": "Coins rain 20% more often and are worth +1.",
+      "costs": [
+        30,
+        55,
+        90
+      ],
+      "branch": {
+        "cost": 120,
+        "options": {
+          "magnet": {
+            "name": "Magnet",
+            "text": "Coins you miss fly to you after 3 seconds."
+          },
+          "gold_rush": {
+            "name": "Gold Rush",
+            "text": "Every 6th click on an invader shakes loose a coin."
+          }
+        }
+      }
+    },
+    "steady": {
+      "name": "Steady Hand",
+      "icon": "\u270b",
+      "text": "Tank Powers recharge 10% faster.",
+      "costs": [
+        30,
+        55,
+        90
+      ],
+      "branch": {
+        "cost": 120,
+        "options": {
+          "overcharge": {
+            "name": "Overcharge",
+            "text": "Tap the Glass also deals 20 damage to every invader."
+          },
+          "deep_ward": {
+            "name": "Deep Ward",
+            "text": "Bubble Ward also shields the nearest other fish."
+          }
+        }
+      }
+    },
+    "feeder": {
+      "name": "Feeder",
+      "icon": "\u2022",
+      "text": "Food pellets heal +6 more and recharge 1s faster.",
+      "costs": [
+        25,
+        45,
+        80
+      ],
+      "branch": {
+        "cost": 110,
+        "options": {
+          "frenzy_food": {
+            "name": "Frenzy Food",
+            "text": "Pellets also give +40% attack for 5s."
+          },
+          "hearty_flakes": {
+            "name": "Hearty Flakes",
+            "text": "Pellets heal 20 more."
+          }
+        }
+      }
+    },
+    "flick": {
+      "name": "Strong Flick",
+      "icon": "\u27b6",
+      "text": "Flung invaders take +8 damage when they hit the glass.",
+      "costs": [
+        25,
+        45,
+        80
+      ],
+      "branch": {
+        "cost": 110,
+        "options": {
+          "bowling": {
+            "name": "Bowling",
+            "text": "Flung invaders smash into others along the way."
+          },
+          "concussion": {
+            "name": "Concussion",
+            "text": "Flung invaders stay stunned twice as long."
+          }
+        }
+      }
+    }
+  }
+}

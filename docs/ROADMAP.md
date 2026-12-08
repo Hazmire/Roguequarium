@@ -46,6 +46,12 @@ Everything below is in the build. One act: 3 nights, then the Inkwell.
 - [x] Bot-based balance pass
 - [x] Windows export
 
+## Second pass: done
+- [x] The day room: tank on a table, the Fish Rack with bagged fish (drag a bag into the tank: splash, sinking, dissolving, the fish swims free), and a Workbench that grows grimmer as the run goes on
+- [x] Workbench shop: Tank Upgrades and Your Hands (linear tracks that split into specialist paths), plus Items & Care
+- [x] Dogfight combat: steered movement with a flight style per breed
+- [x] Player actions: click damage, flick, drag-to-command, food pellets
+
 ## Next
 - [ ] Playtest feedback pass (feel, difficulty, readability)
 - [ ] Save at dawn / continue run
