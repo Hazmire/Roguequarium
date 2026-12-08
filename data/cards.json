@@ -1,0 +1,12 @@
+{
+  "tide_turner": { "name": "Tide Turner", "rarity": "boon", "text": "Tank Powers recharge 40% faster.", "effects": { "power_cooldown_mult": 0.6 } },
+  "thick_scales": { "name": "Thick Scales", "rarity": "boon", "text": "Every fish gains +20% max HP.", "effects": { "hp_mult": 1.2 } },
+  "sharp_teeth": { "name": "Sharp Teeth", "rarity": "boon", "text": "Every fish gains +15% attack.", "effects": { "atk_mult": 1.15 } },
+  "lucky_current": { "name": "Lucky Current", "rarity": "boon", "text": "Coins rain 50% more often.", "effects": { "coin_rain_mult": 1.5 } },
+  "deep_breath": { "name": "Deep Breath", "rarity": "rare", "text": "Fish start each wave with 50% mana.", "effects": { "start_mana": 0.5 } },
+  "blood_pact": { "name": "Blood Pact", "rarity": "cursed", "text": "Every fish deals +60% damage. But items can no longer heal.", "effects": { "atk_mult": 1.6, "no_item_heal": true } },
+  "the_long_night": { "name": "The Long Night", "rarity": "cursed", "text": "Enemies drop double coins. But every night gains an extra wave.", "effects": { "bounty_mult": 2.0, "extra_wave": true } },
+  "bone_covenant": { "name": "Bone Covenant", "rarity": "cursed", "text": "Fallen fish rise as skeletons at 40% strength. But grime builds twice as fast.", "effects": { "skeleton_fighters": 0.4, "grime_mult": 2.0 } },
+  "gilded_cage": { "name": "Gilded Cage", "rarity": "cursed", "text": "Interest on your coins doubles. But your tank holds one fewer fish.", "effects": { "interest_mult": 2.0, "slot_delta": -1 } },
+  "glass_heart": { "name": "Glass Heart", "rarity": "cursed", "text": "Your highest-level fish gets +100% stats. If it dies, every other fish takes 30% of its max HP.", "effects": { "champion_mult": 2.0, "champion_death_damage": 0.3 } }
+}

@@ -1,0 +1,25 @@
+{
+  "piranha": {
+    "name": "Piranha",
+    "ai": "rusher",
+    "bounty": 10,
+    "stats": { "hp": 55, "atk": 7, "interval": 0.8, "range": 0.9, "speed": 3.4, "mana": 0, "armor": 0.0 },
+    "text": "Fast pack biter. Goes for whoever looks weakest."
+  },
+  "bloom_jelly": {
+    "name": "Bloom Jelly",
+    "ai": "drifter",
+    "bounty": 15,
+    "stats": { "hp": 110, "atk": 6, "interval": 1.5, "range": 1.4, "speed": 0.9, "mana": 0, "armor": 0.0, "aoe": 1.4 },
+    "text": "Drifts slowly and stings everything close by."
+  },
+  "inkwell": {
+    "name": "Inkwell",
+    "ai": "boss_inkwell",
+    "bounty": 100,
+    "boss": true,
+    "stats": { "hp": 650, "atk": 16, "interval": 1.3, "range": 2.2, "speed": 0.6, "mana": 0, "armor": 0.15 },
+    "abilities": { "grab": { "every": 8.0, "dps": 6.0, "duration": 4.0 }, "ink": { "every": 14.0, "miss": 0.4, "duration": 5.0 } },
+    "text": "An octopus that climbed in over the rim. It grabs, it inks, and it won't leave."
+  }
+}

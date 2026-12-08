@@ -1,0 +1,46 @@
+{
+  "pufferguard": {
+    "name": "Pufferguard",
+    "tier": 1, "cost": 30,
+    "role": "tank", "preferred_lane": "front",
+    "origin": "reef", "class": "guardian",
+    "colors": { "body": "#F5C84A", "belly": "#FFF1C2", "fin": "#F0A93A", "accent": "#FF8A5A" },
+    "stats": { "hp": 160, "atk": 9, "interval": 1.2, "range": 1.0, "speed": 1.6, "leash": 1.5, "mana": 60, "armor": 0.1 },
+    "innate": "inflate",
+    "ability": "spine_burst",
+    "text": { "innate": "Inflate: gains 40% armour below half HP.", "ability": "Spine Burst: damages and knocks back every enemy nearby." }
+  },
+  "bettafly": {
+    "name": "Bettafly",
+    "tier": 2, "cost": 60,
+    "role": "duelist", "preferred_lane": "front",
+    "origin": "freshwater", "class": "duelist",
+    "colors": { "body": "#FF6F7D", "belly": "#FFD3D8", "fin": "#FF9EC0", "accent": "#7ED6E0" },
+    "stats": { "hp": 95, "atk": 15, "interval": 0.9, "range": 1.1, "speed": 3.2, "leash": 4.5, "mana": 50, "armor": 0.0 },
+    "innate": "rival",
+    "ability": "silk_lash",
+    "text": { "innate": "Rival: +30% damage to the enemy with the most max HP.", "ability": "Silk Lash: whips up to 3 nearby enemies." }
+  },
+  "cleaner_shrimp": {
+    "name": "Cleaner Shrimp",
+    "tier": 1, "cost": 30,
+    "role": "healer", "preferred_lane": "back",
+    "origin": "reef", "class": "healer",
+    "colors": { "body": "#E8473C", "belly": "#FFFFFF", "fin": "#FFB0A0", "accent": "#FFFFFF" },
+    "stats": { "hp": 70, "atk": 5, "interval": 1.0, "range": 1.0, "speed": 2.0, "leash": 1.2, "mana": 45, "armor": 0.0 },
+    "innate": "tidy",
+    "ability": "mend",
+    "text": { "innate": "Tidy: removes some grime every dawn.", "ability": "Mend: heals the most wounded ally." }
+  },
+  "goldie": {
+    "name": "Goldie",
+    "tier": 2, "cost": 60,
+    "role": "fortune", "preferred_lane": "back",
+    "origin": "freshwater", "class": "fortune",
+    "colors": { "body": "#FFB238", "belly": "#FFE8A8", "fin": "#FFD27A", "accent": "#FFF3C4" },
+    "stats": { "hp": 85, "atk": 7, "interval": 1.1, "range": 1.0, "speed": 1.8, "leash": 1.5, "mana": 70, "armor": 0.0 },
+    "innate": "lucky_scales",
+    "ability": "jackpot",
+    "text": { "innate": "Lucky Scales: drops a coin every time it's hit.", "ability": "Jackpot: hurls coins; damage grows with your wallet." }
+  }
+}

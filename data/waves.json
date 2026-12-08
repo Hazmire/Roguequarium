@@ -1,0 +1,26 @@
+{
+  "act1": {
+    "name": "The Shallows",
+    "nights": [
+      { "name": "First Teeth", "waves": [
+        { "at": 0.0, "spawn": [ ["piranha", 6.5, 1.0], ["piranha", 7.0, -1.5] ] },
+        { "at": 22.0, "spawn": [ ["piranha", 7.0, 2.0], ["piranha", 7.2, 0.0], ["piranha", 6.8, -2.0] ] },
+        { "at": 45.0, "spawn": [ ["bloom_jelly", 6.5, 0.5], ["piranha", 7.0, -2.0] ] }
+      ] },
+      { "name": "The Bloom", "waves": [
+        { "at": 0.0, "spawn": [ ["bloom_jelly", 6.5, 1.5], ["piranha", 7.0, -1.0], ["piranha", 7.2, 0.0] ] },
+        { "at": 22.0, "spawn": [ ["bloom_jelly", 6.8, -1.5], ["bloom_jelly", 7.0, 2.0] ] },
+        { "at": 45.0, "spawn": [ ["piranha", 6.5, 2.0], ["piranha", 6.8, 0.5], ["piranha", 7.0, -0.5], ["piranha", 7.2, -2.0] ] }
+      ] },
+      { "name": "Blood in the Water", "waves": [
+        { "at": 0.0, "spawn": [ ["piranha", 6.5, 2.0], ["piranha", 6.7, 0.7], ["piranha", 6.9, -0.7], ["piranha", 7.1, -2.0] ] },
+        { "at": 22.0, "spawn": [ ["bloom_jelly", 6.5, 0.0], ["bloom_jelly", 7.0, 2.0], ["piranha", 7.0, -2.0] ] },
+        { "at": 45.0, "spawn": [ ["piranha", 6.5, 1.5], ["piranha", 6.8, 0.0], ["piranha", 7.0, -1.5], ["bloom_jelly", 7.2, 2.5] ] }
+      ] }
+    ],
+    "boss": { "name": "Inkwell", "waves": [
+      { "at": 0.0, "spawn": [ ["inkwell", 6.0, 2.0] ] },
+      { "at": 30.0, "spawn": [ ["piranha", 7.0, -1.0], ["piranha", 7.2, -2.0] ] }
+    ] }
+  }
+}
